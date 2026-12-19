@@ -7,12 +7,17 @@
 <title>Baba TV YouTube</title>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-  iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+  /* Der Player ist nur PW x PH Pixel gross und wird per CSS auf Vollbild gestreckt.
+     YouTube waehlt die Aufloesung automatisch nach der Playergroesse, so bleibt es bei 360p
+     (setPlaybackQuality funktioniert bei YouTube nicht mehr). */
+  iframe { position: absolute; border: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
 </style>
 </head>
 <body>
 <script>
 (function () {
+  var PW = 640, PH = 360; // Playergroesse = 360p (Wunsch: max. 420p)
+
   var params = {};
   var parts = location.search.replace(/^\?/, '').split('&');
   for (var i = 0; i < parts.length; i++) {
@@ -22,7 +27,7 @@
 
   var idPattern = /^[A-Za-z0-9_\-]{11,30}$/;
   var base = 'https://www.youtube.com/embed/';
-  var common = 'autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&hl=tr' +
+  var common = 'autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=0&disablekb=1&hl=tr' +
     '&origin=' + encodeURIComponent(location.origin);
   var src = null;
 
@@ -34,22 +39,28 @@
   if (!src) { return; }
 
   var frame = document.createElement('iframe');
+  frame.width = PW;
+  frame.height = PH;
+  frame.style.width = PW + 'px';
+  frame.style.height = PH + 'px';
   frame.setAttribute('allow', 'autoplay; encrypted-media');
   frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+
+  function fit() {
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    var s = Math.min(w / PW, h / PH);
+    var t = 'scale(' + s + ')';
+    frame.style.webkitTransform = t;
+    frame.style.transform = t;
+    frame.style.left = Math.round((w - PW * s) / 2) + 'px';
+    frame.style.top = Math.round((h - PH * s) / 2) + 'px';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
   frame.src = src;
   document.body.appendChild(frame);
-
-  function send(msg) {
-    try { frame.contentWindow.postMessage(JSON.stringify(msg), '*'); } catch (e) {}
-  }
-  frame.onload = function () {
-    send({ event: 'listening', id: 1, channel: 'widget' });
-    var tries = 0;
-    var timer = setInterval(function () {
-      send({ event: 'command', func: 'setPlaybackQuality', args: ['medium'] });
-      if (++tries >= 10) { clearInterval(timer); }
-    }, 1500);
-  };
 })();
 </script>
 </body>
