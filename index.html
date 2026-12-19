@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baba TV YouTube</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  var params = {};
+  var parts = location.search.replace(/^\?/, '').split('&');
+  for (var i = 0; i < parts.length; i++) {
+    var kv = parts[i].split('=');
+    if (kv[0]) { params[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); }
+  }
+
+  var idPattern = /^[A-Za-z0-9_\-]{11,30}$/;
+  var base = 'https://www.youtube.com/embed/';
+  var common = 'autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&hl=tr' +
+    '&origin=' + encodeURIComponent(location.origin);
+  var src = null;
+
+  if (params.c && idPattern.test(params.c)) {
+    src = base + 'live_stream?channel=' + encodeURIComponent(params.c) + '&' + common;
+  } else if (params.v && idPattern.test(params.v)) {
+    src = base + encodeURIComponent(params.v) + '?' + common;
+  }
+  if (!src) { return; }
+
+  var frame = document.createElement('iframe');
+  frame.setAttribute('allow', 'autoplay; encrypted-media');
+  frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  frame.src = src;
+  document.body.appendChild(frame);
+
+  function send(msg) {
+    try { frame.contentWindow.postMessage(JSON.stringify(msg), '*'); } catch (e) {}
+  }
+  frame.onload = function () {
+    send({ event: 'listening', id: 1, channel: 'widget' });
+    var tries = 0;
+    var timer = setInterval(function () {
+      send({ event: 'command', func: 'setPlaybackQuality', args: ['medium'] });
+      if (++tries >= 10) { clearInterval(timer); }
+    }, 1500);
+  };
+})();
+</script>
+</body>
+</html>
